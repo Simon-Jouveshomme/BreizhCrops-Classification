@@ -1,0 +1,19 @@
+# Jupyter
+.ipynb_checkpoints/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Environment
+.venv/
+venv/
+.env
+.env.*
+
+# Datasets
+processed_data/
+breizhcrops_dataset/
+
+# IDE
+.vscode/

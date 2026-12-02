@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "Breizhcrops_Classification"
+version = "0.1.0"
+description = "Classification of Breizhcrops dataset with focus on balanced accuracy and good performances on rare classes"
+requires-python = ">=3.12"
+
+dependencies = [
+    "torch",
+    "scikit-learn",
+    "numpy",
+    "pandas",
+    "seaborn",
+    "breizhcrops",
+    "plotly"
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = [
+    "preprocessing*",
+    "custom_breizhcrops*",
+    "models*",
+    "utils*",
+    ]

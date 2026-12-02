@@ -1,0 +1,12 @@
+Metadata-Version: 2.4
+Name: Breizhcrops_Classification
+Version: 0.1.0
+Summary: Classification of Breizhcrops dataset with focus on balanced accuracy and good performances on rare classes
+Requires-Python: >=3.12
+Requires-Dist: torch
+Requires-Dist: scikit-learn
+Requires-Dist: numpy
+Requires-Dist: pandas
+Requires-Dist: seaborn
+Requires-Dist: breizhcrops
+Requires-Dist: plotly

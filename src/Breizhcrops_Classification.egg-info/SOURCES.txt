@@ -1,0 +1,13 @@
+README.md
+pyproject.toml
+src/Breizhcrops_Classification.egg-info/PKG-INFO
+src/Breizhcrops_Classification.egg-info/SOURCES.txt
+src/Breizhcrops_Classification.egg-info/dependency_links.txt
+src/Breizhcrops_Classification.egg-info/requires.txt
+src/Breizhcrops_Classification.egg-info/top_level.txt
+src/custom_breizhcrops/custom_breizhcrops.py
+src/evaluation/metrics.py
+src/models/classifier.py
+src/preprocessing/__init__.py
+src/preprocessing/preprocess.py
+src/utils/utils.py
