@@ -137,6 +137,8 @@ We also show a slight improvement in the balanced accuracy by oversampling a rar
 
 # 8. Repository structure
 
+```text
+
 BreizhCrops Classification
 │
 ├── pyproject.toml
@@ -190,7 +192,7 @@ BreizhCrops Classification
 │   └── benchmarkL2A.png
 │
 └── processed_data     #Not in the repository, created automatically with prerocessing.preprocess_all()
-
+```
 
 # 9. Installation & Usage
 
