@@ -15,5 +15,8 @@ venv/
 processed_data/
 breizhcrops_dataset/
 
+#Trained models
+trained_models/
+
 # IDE
 .vscode/
