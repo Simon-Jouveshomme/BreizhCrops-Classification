@@ -18,5 +18,8 @@ breizhcrops_dataset/
 #Trained models
 trained_models/
 
+#Plotly figures
+*iframe_figures*
+
 # IDE
 .vscode/
