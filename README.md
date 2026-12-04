@@ -140,58 +140,41 @@ We also show a slight improvement in the balanced accuracy by oversampling a rar
 ```text
 
 BreizhCrops Classification
-│
-├── pyproject.toml
 ├── README.md
+├── pyproject.toml
 ├── requirements.txt
-│ 
+├── .gitignore
 ├── notebooks
 │   ├── 01 - Data exploration.ipynb
 │   ├── 02 - Models.ipynb
 │   └── iframe_figures
 │       └── figure_33.html
-│   
-├── src
-│   ├── Breizhcrops_Classification.egg-info
-│   │   ├── dependency_links.txt
-│   │   ├── PKG-INFO
-│   │   ├── requires.txt
-│   │   ├── SOURCES.txt
-│   │   └── top_level.txt
-│   ├── custom_breizhcrops
-│   │   ├── custom_breizhcrops.py
-│   │   └── old.py
-│   ├── evaluation
-│   │   └── metrics.py
-│   ├── models
-│   │   └── classifiers.py
-│   ├── preprocessing
-│   │   ├── __init__.py
-│   │   └── preprocess.py
-│   └── utils
-│       └── utils.py
-│
-├── trained_models
-│   ├── best_model_5b50000e005.pkl_hyperparameters.json
-│   ├── best_model_5b50000e005.pkl_weights.pth
-│   ├── bestmodel_observations_replace_stats.pkl_hyperparameters.json
-│   ├── bestmodel_observations_replace_stats.pkl_weights.pth
-│   ├── model_HGBCCV.pkl
-│   ├── random_search_lambdas_ignore.pkl_hyperparameters.json
-│   ├── random_search_lambdas_ignore.pkl_weights.pth
-│   ├── random_search_lambdas_indicate.pkl_hyperparameters.json
-│   ├── random_search_lambdas_indicate.pkl_weights.pth
-│   ├── random_search_observations_ignore.pkl_hyperparameters.json
-│   ├── random_search_observations_ignore.pkl_weights.pth
-│   ├── random_search_observations_mask.pkl_hyperparameters.json
-│   ├── random_search_observations_mask.pkl_weights.pth
-│   ├── random_search_observations_replace.pkl_hyperparameters.json
-│   └── random_search_observations_replace.pkl_weights.pth
-│
+├── results
+│   ├── results_varying_epsilons.json
+│   ├── results_varying_oversampling.json
+│   └── transformer_random_search.json
 ├── media
-│   └── benchmarkL2A.png
-│
-└── processed_data     #Not in the repository, created automatically with prerocessing.preprocess_all()
+│   ├── benchmarkL2A.png
+│   └── transformer_random_search_results.png
+└── src
+    ├── Breizhcrops_Classification.egg-info
+    │   ├── dependency_links.txt
+    │   ├── PKG-INFO
+    │   ├── requires.txt
+    │   ├── SOURCES.txt
+    │   └── top_level.txt
+    ├── custom_breizhcrops
+    │   ├── custom_breizhcrops.py
+    │   └── old.py
+    ├── evaluation
+    │   └── metrics.py
+    ├── models
+    │   └── classifiers.py
+    ├── preprocessing
+    │   ├── __init__.py
+    │   └── preprocess.py
+    └── utils
+        └── utils.py
 ```
 
 # 9. Installation & Usage
