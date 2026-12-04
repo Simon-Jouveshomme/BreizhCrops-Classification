@@ -5,10 +5,13 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 import torch
+from torch.utils.data import DataLoader
 import torch.multiprocessing as mp
 from custom_breizhcrops import custom_breizhcrops as bzh
 from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix, precision_recall_curve, roc_curve
-from torch.utils.data import DataLoader
+from sklearn.metrics import balanced_accuracy_score
+from scipy.optimize import differential_evolution
+from scipy.special import softmax as np_softmax
 import plotly.express as px
 import plotly.io as pio
 from models.classifiers import Transformer, evaluate
@@ -130,30 +133,6 @@ def compute_averages_per_class(dataset):
     stds = [torch.sqrt(torch.transpose(stds[i], 0, 1) / n_obs[i] - averages[i]**2) for i in range(N_CLASSES)]
     return averages, stds
 
-def parallel_plot(list_models):
-    new_list = []
-    for model in list_models:
-        new_dict = {}
-        new_dict["handle_clouds"] = ["ignore", "indicate", "mask", "replace"].index(model["params"]["handle_clouds"])
-        new_dict["tokenisation"] = ["lambdas", "observations"].index(model["params"]["tokenisation"]) 
-        new_dict["n_heads"] = model["params"]["n_heads"] 
-        new_dict["n_blocks"] = model["params"]["n_blocks"] 
-        new_dict["log2 dim_emb"] = np.log2(model["params"]["dim_emb"]) 
-        new_dict["log2 dim_work"] = np.log2(model["params"]["dim_work"]) 
-        new_dict["overall accuracy"] = model["overall accuracy"]
-        new_dict["balanced accuracy"] = model["balanced accuracy"]
-        new_list.append(new_dict)
-    results = pd.DataFrame(new_list)
-    noise = np.random.uniform(-0.05, 0.05, size=(len(new_list), len(new_dict) - 2))
-    results[["handle_clouds", "tokenisation", "n_heads", "n_blocks", "log2 dim_emb", "log2 dim_work"]] += noise
-    fig = px.parallel_coordinates(results,
-                                 color="balanced accuracy",
-                                 color_continuous_scale="Viridis_r",
-                                 )
-    fig.update_layout(autosize=False, width=720, height=500)
-    fig.update_traces(labelangle=-10)
-    fig.show()
-
 def save_random_search(list_random_search, filename):
     list_weights = []
     list_data = []
@@ -194,13 +173,12 @@ def load_random_search(file_name):
 
 def cmatrix(model, test_loader):
     evaluation = evaluate(model, test_loader, N_CLASSES)
-    print(evaluation["overall accuracy"], evaluation["balanced accuracy"])
     y_pred, y_true = evaluation["y_pred"], evaluation["y_true"]
     cm = confusion_matrix(y_true, y_pred, normalize='true')
     disp = ConfusionMatrixDisplay(confusion_matrix=cm)
     disp.plot(cmap="Blues", values_format='.2f')
 
-def precision_recall(model, dataset, list_targets):
+def roc_precision_recall(model, dataset, list_targets):
     model.eval()
     loader = DataLoader(dataset, batch_size=256, num_workers=4)
     all_y_true = [[] for target in list_targets]
@@ -216,17 +194,72 @@ def precision_recall(model, dataset, list_targets):
                 all_y_pred[i].append(y_pred.numpy())
     all_y_true = [np.concatenate(all_y_true[i]) for i in range(len(list_targets))]
     all_y_pred = [np.concatenate(all_y_pred[i]) for i in range(len(list_targets))]
-    fig, axis = plt.subplots(len(list_targets), 2, figsize=(10, 3*len(list_targets)))
+    fig, axis = plt.subplots(len(list_targets), 2, figsize=(9, 3*len(list_targets)), layout="constrained")
     for i, target in enumerate(list_targets):
         precision, recall, _ = precision_recall_curve(all_y_true[i], all_y_pred[i])
         fpr, tpr, _ = roc_curve(all_y_true[i], all_y_pred[i])
+        index0, index1 = (i, 0), (i, 1)
         if len(list_targets) == 1:
-            axis[0].plot(fpr, tpr, color="blue")
-            axis[0].set_title(f"ROC {target}")
-            axis[1].plot(recall, precision, color="blue")
-            axis[1].set_title(f"Precision-Recall {target}")
-        else:
-            axis[i, 0].plot(fpr, tpr, color="blue")
-            axis[i, 0].set_title(f"ROC {target}")
-            axis[i, 1].plot(recall, precision, color="blue")
-            axis[i, 1].set_title(f"Precision-Recall {target}")
+            index0, index1 = 0, 1
+        axis[index0].plot(fpr, tpr, color="blue")
+        axis[index0].set_title(f"ROC {LABELS[target]}")
+        axis[index0].set_xlabel("False Positive Rate")
+        axis[index0].set_ylabel("True Positive Rate")
+        axis[index1].plot(recall, precision, color="blue")
+        axis[index1].set_title(f"Precision-Recall {LABELS[target]}")
+        axis[index1].set_xlabel("Precision")
+        axis[index1].set_ylabel("Recall")
+
+def visualise_probas(probas, y, list_targets, threshold=None, ax=None):
+    if ax is not None:
+        fig, ax = plt.subplots(figsize=(5, 3))
+    for target in list_targets:
+        mask = (y == target)
+        target_probas = probas[mask, target]
+        sns.kdeplot(target_probas, clip=(0, 1), label=f"{LABELS[target]}", fill=True, alpha=0.4, ax=ax)
+        ax.legend(bbox_to_anchor=(1.02, 0.8))
+        title  = "Density of points depending on \nthe predicted probability to belong to the correct class"
+        ax.set_title(title)
+        ax.set_xlabel("Probability predicted by the model to belong to the correct class")
+        ax.set_ylabel("Density of points")
+        if threshold is not None:
+            ax.axvline(threshold, linestyle="--", color="k")
+
+def visualise_probas_target(probas, y, target, list_displayed, threshold=None, ax=None):
+    if ax is not None:
+        fig, ax = plt.subplots(figsize=(5, 3))
+    for displayed in list_displayed:
+        mask = (y == displayed)
+        target_probas = probas[mask, target]
+        sns.kdeplot(target_probas, clip=(0, 1), label=f"{LABELS[displayed]}", fill=True, alpha=0.4, ax=ax)
+        plt.legend(bbox_to_anchor=(1.02, 0.8))
+        title = f"Density of points depending on \nthe predicted probability to belong to the {LABELS[target]} class"
+        ax.set_title(title)
+        ax.set_xlabel(f"Probability predicted by the model to belong to the {LABELS[target]} class")
+        ax.set_ylabel("Density of points")
+        if threshold is not None:
+            ax.axvline(threshold, linestyle="--", color="k")
+
+def optimise_biases(logits, y_true):
+    logits = np.asarray(logits)
+    y_true = np.asarray(y_true)
+    def objective(biases):
+        biases = np.append(biases, 0.0)
+        predictions = np.argmax(np_softmax(logits + biases[None, :], axis=1), axis=1)
+        score = balanced_accuracy_score(y_true, predictions)
+        return -score
+    result = differential_evolution(
+        objective,
+        bounds=[(-3, 3)] * (N_CLASSES - 1),
+        maxiter=300,
+        popsize=30,
+        seed=42,
+        polish=False
+    )
+    default = np.zeros(N_CLASSES - 1)  
+    default_score = objective(default)
+    optimised = result.x
+    optimised_score = objective(optimised)
+    if -optimised_score >= -default_score:
+        return np.append(optimised, 0.0)
+    return np.zeros(N_CLASSES)

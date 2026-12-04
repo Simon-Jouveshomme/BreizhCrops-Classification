@@ -6,7 +6,6 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader
 from torchmetrics.classification import MulticlassAccuracy
 from sklearn.metrics import balanced_accuracy_score
-from scipy.optimize import differential_evolution
 
 N_BANDS = 10
 N_OBS = 45
@@ -147,10 +146,8 @@ class Decoding(nn.Module):
         nn.init.zeros_(self.decoding.bias)
         self.norm = nn.LayerNorm(dim_emb)
 
-    def forward(self, token, final_bias):
+    def forward(self, token):
         result = self.decoding(self.norm(token[:, 0, :]))
-        if final_bias is not None:
-            result += torch.tensor(final_bias).unsqueeze(0)
         return result 
 
 class Transformer(nn.Module):
@@ -161,8 +158,7 @@ class Transformer(nn.Module):
                  dim_work=1,
                  tokenisation="lambdas",
                  handle_clouds="ignore",
-                 num_classes=9,
-                 final_bias=None):
+                 num_classes=9):
         super().__init__()
         self.embedding = Embedding(dim_emb, tokenisation=tokenisation, handle_clouds=handle_clouds)
         self.blocks = nn.ModuleList()
@@ -170,13 +166,71 @@ class Transformer(nn.Module):
             self.blocks.append(AttentionBlock(dim_emb, n_heads))
             self.blocks.append(ProcessingBlock(dim_emb, dim_emb*dim_work))
         self.decoding = Decoding(dim_emb, num_classes)
-        self.final_bias=final_bias
 
     def forward(self, X, clouds):
         token, mask = self.embedding(X, clouds)
         for block in self.blocks:
             token, mask = block(token, mask)
-        return self.decoding(token, self.final_bias)
+        return self.decoding(token)
+
+    def get_logits(self, dataset, final_bias=None):
+        self.eval()
+        loader = DataLoader(dataset, batch_size=256, num_workers=1)
+        all_logits = []
+        all_y = []
+        if final_bias is not None:
+            final_bias = np.expand_dims(final_bias, axis=0)
+        else:
+            final_bias = np.zeros((1, N_CLASSES))
+        with torch.inference_mode():
+            for X, y, id, cloud in loader:
+                logits = self(X, cloud)
+                all_logits.append(logits.numpy() + final_bias)
+                all_y.append(y.numpy())
+        return (
+            np.concatenate(all_logits),
+            np.concatenate(all_y)
+        )
+
+    def get_probas(self, dataset, final_bias=None):
+        self.eval()
+        loader = DataLoader(dataset, batch_size=256, num_workers=1)
+        all_probas = []
+        all_y = []
+        if final_bias is not None:
+            final_bias = np.expand_dims(final_bias, axis=0)
+            final_bias = torch.tensor(final_bias)
+        else:
+            final_bias = torch.zeros(1, N_CLASSES)
+        with torch.inference_mode():
+            for X, y, id, cloud in loader:
+                logits = self(X, cloud)
+                all_probas.append(torch.softmax(logits + final_bias, dim=1).numpy())
+                all_y.append(y.numpy())
+        return (
+            np.concatenate(all_probas),
+            np.concatenate(all_y)
+        )
+
+    def get_predictions(self, dataset, final_bias=None):
+        self.eval()
+        loader = DataLoader(dataset, batch_size=256, num_workers=1)
+        all_probas = []
+        all_y = []
+        if final_bias is not None:
+            final_bias = np.expand_dims(final_bias, axis=0)
+            final_bias = torch.tensor(final_bias)
+        else:
+            final_bias = torch.zeros((1, N_CLASSES))
+        with torch.inference_mode():
+            for X, y, id, cloud in loader:
+                logits = self(X, cloud)
+                all_probas.append(torch.softmax(logits + final_bias, dim=1).numpy())
+                all_y.append(y.numpy())
+        return (
+            np.argmax(np.concatenate(all_probas), axis=1),
+            np.concatenate(all_y)
+        )    
 
 def training(model, optimizer, train_loader, n_epochs=1, weight=None):
     if weight is not None:
@@ -192,7 +246,7 @@ def training(model, optimizer, train_loader, n_epochs=1, weight=None):
             loss.backward()
             optimizer.step() 
 
-def evaluate(model, test_loader, num_classes):
+def evaluate(model, test_loader, num_classes=9):
     model.eval()
     metric1 = MulticlassAccuracy(num_classes=num_classes, average="micro")
     metric2 = MulticlassAccuracy(num_classes=num_classes, average="macro")
@@ -266,44 +320,3 @@ def random_search(all_configs, train_loader, test_loader, n_candidate=16, num_cl
         reverse=True
     )
     return list_models
-
-def get_predictions(model, dataset):
-    model.eval()
-    loader = DataLoader(
-        dataset,
-        batch_size=256,
-        num_workers=1
-    )
-    all_logits = []
-    all_y = []
-    with torch.inference_mode():
-        for X, y, id, cloud in loader:
-            logits = model(X, cloud)
-            all_logits.append(logits.cpu().numpy())
-            all_y.append(y.cpu().numpy())
-    return (
-        np.concatenate(all_logits),
-        np.concatenate(all_y)
-    )
-
-def optimize_class_biases(logits, y_true, n_classes):
-    logits = np.asarray(logits)
-    y_true = np.asarray(y_true)
-    def objective(biases):
-        biases = np.append(biases, 0.0)
-        predictions = np.argmax(
-            logits + biases[None, :],
-            axis=1
-        )
-        score = balanced_accuracy_score(y_true, predictions)
-        return -score
-    result = differential_evolution(
-        objective,
-        bounds=[(-3, 3)] * (n_classes - 1),
-        maxiter=300,
-        popsize=30,
-        seed=42,
-        polish=False
-    )
-    best_biases = np.append(result.x, 0.0)
-    return best_biases
