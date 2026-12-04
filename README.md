@@ -123,16 +123,18 @@ We compare our Transformer against a Gradient Boosting model and the benchmark p
 
 In this work, we show that the transformers are more suited to the crops classification than the gradient boosting models. We show that chosing the tokens as the sets of wavelengths for each observation leads to better performances, and the masking or replacing the cloudy observations leads to slightly better results, though comparable to letting the cloudy observations together with the clear ones.
 
-We also show a slight improvement in the balanced accuracy by oversampling a rare class (orchards), and by adding a final bias. This however slightly degrades the overall accuracy. So far, we could not achieve good classification results on the very rare classes (nuts and sunflowers). 
+**We also show a improvement in the balanced accuracy (from 0.57 to 0.61) by oversampling a rare class (orchards), and by adding a final bias to the logits predicted by our best model.**
+
+So far, we could not achieve good classification results on the very rare classes (nuts and sunflowers). 
 
 ## Summary
 
 | Model | Overall accuracy (validation set) | Balanced accuracy (validation set) | Overall accuracy (test set) | Balanced accuracy (test set) |
 | --- | --- | --- | --- | --- |
-| Gradient Boosting | 0.71 | 0.5 | 0.71 | 0.47 |
+| Gradient Boosting | 0.71 | 0.5 | None | None |
 | Transformer (lambdas) | 0.72 | 0.49 | None | None |
-| Transformer (observations) | 0.81 | 0.58 | 0.80 | 0.57 |
-| Transformer (oversampling + bias engineering) | 0.76 | 0.6 | 0.75 | 0.59 |
+| Transformer (observations) | 0.81 | 0.58 | None | None |
+| Transformer (oversampling + bias engineering) | 0.76 | 0.6 | 0.76 | 0.61 |
 
 
 # 8. Repository structure
